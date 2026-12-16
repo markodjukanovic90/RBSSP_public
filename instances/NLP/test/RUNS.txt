@@ -1,0 +1,84 @@
+NLP evaluation runs on the new instance set
+===========================================
+
+The 42 new NLP instances are only for the final evaluation. The 42 old instances stay for
+development, tuning and the ablation. As in my email of 6 November, I would keep the
+configurations from the paper without tuning them again.
+
+Instances
+---------
+
+  standard, k = 1    q100, q150, q200       seeds 52 to 61      30 instances
+                     q250                   seeds 52, 53         2 instances
+  variants, k = 2    q100 seeds 52 to 54, q250 seeds 52, 53      5 instances
+  variants, k = 3    same samples as k = 2                       5 instances
+
+Same file format as the v5 package, with the clique over all document nodes already in each
+.csv (as in your colored-clique version). Details are in README.txt.
+
+Methods and settings (as in my email of 6 November)
+---------------------------------------------------
+
+  ILP      GRASP warm start, as in the paper
+  BBC      q = 2  (the NLP value from the paper)
+  LBBD     q = 100
+  GRASP    as in the paper
+  VNS      as in the paper
+  UzL      same hgr conversion as before
+
+Time budget
+-----------
+
+10800 s per run (Random: 3600 s), for the whole process including subprocesses. The clock
+starts when the method starts reading the input and covers preprocessing, the GRASP warm start,
+model construction, search and writing the result; for UzL also the conversion to hgr. Process
+start before reading the input is not counted, but it would help to log it. Only what is found
+before the limit counts. A checkpoint about every 60 s and on every improvement, as
+write_checkpoint does now, would also help.
+
+Repetitions
+-----------
+
+I would suggest:
+
+  ILP, BBC, LBBD     3 runs per instance, GRASP seeds 1, 2, 3
+  GRASP, VNS         10 runs per instance, seeds 1 to 10
+  UzL                1 run per instance
+
+This is at most about 3800 job-hours (about 3000 with one run of the exact methods). If three
+runs of the exact methods do not fit on VEGA, one is fine and we will say so in the paper; we
+just need to decide before the runs start. If a run dies for an infrastructure reason, it would
+be good to repeat it once with the same seed and keep the first attempt too.
+
+Output
+------
+
+For our checks it would help if every .out file has:
+
+  1. start time of the process and of reading the input, and the time of each phase,
+  2. the best solution as the list of node ids from the provided CSV, its size and when it
+     was found,
+  3. the best lower bound, unrounded, and when it was reached,
+  4. the final status and the termination reason,
+  5. seed, q, code version, CPLEX version, threads, memory limit and node name,
+  6. the full command line and all method parameters (for VNS also -imax and -kmax).
+
+With the node ids we can check every solution on the full instance.
+
+Resources
+---------
+
+One thread and the same memory limit for all methods, whatever you think is realistic on VEGA.
+If exclusive nodes are possible, great; if not, the node name in the output is enough.
+
+LBBD
+----
+
+Please see my email about the LBBD lower bound before starting LBBD. The other methods can
+start independently.
+
+What to send back
+-----------------
+
+All .out, .slurm and .err files, the checkpoints, sacct per job (Elapsed, MaxRSS, NodeList) and
+the software versions.

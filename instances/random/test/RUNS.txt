@@ -1,0 +1,20 @@
+Runs on the RANDOM test instances
+=================================
+
+The same settings as in the runs of 23 November 2026, on the 250 instances in instances/.
+q is fixed from the tuning on the earlier graphs: q_BBC = 5, q_LBBD = 100.
+
+  1. Exact methods       ILP, BBC (q = 5) and LBBD (q = 100), all with the GRASP warm start
+                         (10 GRASP iterations, l_size = 5), one run per instance,
+                         3600 s for the whole process (reading, preprocessing, warm start,
+                         model building and search)                                 750 runs
+  2. Heuristics          GRASP (standalone, l_size = 5) and VNS, 10 runs per instance,
+                         3600 s per run                                              5000 runs
+  3. Ablation            ILP, BBC and LBBD without kernelization, without the warm start,
+                         and without both, one run per instance, 3600 s             2250 runs
+
+  Total 8000 runs. The 43 infeasible instances (manifest.csv, feasible = 0) are recognised by the
+  feasibility check at the start and finish quickly.
+
+Output: one .out file per run, with the same fields and folder layout as in the runs of
+23 November 2026.

@@ -1,0 +1,43 @@
+instance,questions,k,seed,sample,note
+hc3_q100_seed52,100,1,52,seed52,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed52_k2,100,2,52,seed52,variant on the same sample as hc3_q100_seed52
+hc3_q100_seed52_k3,100,3,52,seed52,variant on the same sample as hc3_q100_seed52
+hc3_q100_seed53,100,1,53,seed53,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed53_k2,100,2,53,seed53,variant on the same sample as hc3_q100_seed53
+hc3_q100_seed53_k3,100,3,53,seed53,variant on the same sample as hc3_q100_seed53
+hc3_q100_seed54,100,1,54,seed54,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed54_k2,100,2,54,seed54,variant on the same sample as hc3_q100_seed54
+hc3_q100_seed54_k3,100,3,54,seed54,variant on the same sample as hc3_q100_seed54
+hc3_q100_seed55,100,1,55,seed55,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed56,100,1,56,seed56,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed57,100,1,57,seed57,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed58,100,1,58,seed58,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed59,100,1,59,seed59,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed60,100,1,60,seed60,nested sample: beginning of the largest sample with the same seed
+hc3_q100_seed61,100,1,61,seed61,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed52,150,1,52,seed52,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed53,150,1,53,seed53,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed54,150,1,54,seed54,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed55,150,1,55,seed55,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed56,150,1,56,seed56,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed57,150,1,57,seed57,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed58,150,1,58,seed58,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed59,150,1,59,seed59,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed60,150,1,60,seed60,nested sample: beginning of the largest sample with the same seed
+hc3_q150_seed61,150,1,61,seed61,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed52,200,1,52,seed52,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed53,200,1,53,seed53,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed54,200,1,54,seed54,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed55,200,1,55,seed55,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed56,200,1,56,seed56,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed57,200,1,57,seed57,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed58,200,1,58,seed58,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed59,200,1,59,seed59,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed60,200,1,60,seed60,nested sample: beginning of the largest sample with the same seed
+hc3_q200_seed61,200,1,61,seed61,nested sample: beginning of the largest sample with the same seed
+hc3_q250_seed52,250,1,52,seed52,nested sample: beginning of the largest sample with the same seed
+hc3_q250_seed52_k2,250,2,52,seed52,variant on the same sample as hc3_q250_seed52
+hc3_q250_seed52_k3,250,3,52,seed52,variant on the same sample as hc3_q250_seed52
+hc3_q250_seed53,250,1,53,seed53,nested sample: beginning of the largest sample with the same seed
+hc3_q250_seed53_k2,250,2,53,seed53,variant on the same sample as hc3_q250_seed53
+hc3_q250_seed53_k3,250,3,53,seed53,variant on the same sample as hc3_q250_seed53
