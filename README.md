@@ -1,227 +1,216 @@
-# RBSSP_public
+# RBSSP Public
 
-This repository contains the source code, benchmark instances, and raw computational results accompanying the manuscript:
+This repository contains the source code and benchmark data accompanying the manuscript:
 
-> **Optimization Techniques for Solving the Minimum Red--Blue Separating Set Problem with an Application to Human--AI Text Separation**  
-> **Marko Đukanović**, **Staša Vujičić Stanković**, **Žiga Zebec**, and **Christian Blum**
+> **Optimization Techniques for Solving the Minimum Red--Blue Separating Set Problem with an Application to Human--AI Text Separation**
 
-The repository is intended to support reproducibility of the computational study and to provide implementations of the optimization methods considered for the **Minimum Red--Blue Separating Set Problem (MRBSSP)**.
+The project studies exact and heuristic methods for the Minimum Red--Blue Separating Set Problem (MRBSSP).
 
-## Problem overview
+## Problem
 
-Let `G = (V, E)` be an undirected graph with two disjoint sets of distinguished vertices:
+Let `G = (V, E)` be an undirected graph with disjoint distinguished vertex sets `R` and `B`. For a vertex `v`, let `N[v]` be its closed neighborhood.
 
-- `R ⊆ V`: red vertices,
-- `B ⊆ V`: blue vertices.
-
-For a vertex `v ∈ V`, let `N[v]` denote its closed neighborhood.
-
-A vertex `v` separates a red--blue pair `(r, b) ∈ R × B` if `N[v]` contains exactly one of `r` and `b`.
-
-For each red--blue pair `(r, b)`, define the separation set
+A vertex `v` separates the pair `(r, b) in R x B` when exactly one of `r` and `b` belongs to `N[v]`. The separation set of `(r, b)` is
 
 ```text
-D(r,b) = { v ∈ V : |N[v] ∩ {r,b}| = 1 }.
+D(r,b) = {v in V : |N[v] intersect {r,b}| = 1}.
 ```
 
-A set `S ⊆ V` is a feasible red--blue separating set if
-
-```text
-S ∩ D(r,b) ≠ ∅
-```
-
-for every `(r,b) ∈ R × B`.
-
-The objective of MRBSSP is to find a feasible separating set of minimum cardinality.
-
-Equivalently, MRBSSP can be viewed as a structured **Set Cover / Hitting Set** problem in which red--blue pairs are the elements to be covered and graph vertices are the candidate covering objects.
-
-## Methods implemented
-
-The repository contains implementations used in the computational study of several exact and heuristic approaches.
-
-### Classical ILP
-
-The direct integer linear programming formulation introduces one binary variable `x_v` for each vertex.
-
-The objective is
-
-```text
-minimize  Σ x_v
-          v∈V
-```
-
-subject to
-
-```text
-Σ x_v ≥ 1     for every (r,b) ∈ R × B.
-v∈D(r,b)
-```
-
-The implementation also uses preprocessing/kernelization and a heuristic warm start.
-
-### Logic-Based Benders Decomposition (LBBD)
-
-The LBBD approach starts from a relaxed master problem containing:
-
-- the decision variables,
-- the objective function,
-- essential-vertex fixings,
-- and a valid upper-bound cutoff obtained from GRASP.
-
-The red--blue covering constraints are generated dynamically.
-
-After each master solve, a logical feasibility oracle identifies uncovered red--blue pairs and adds the corresponding violated constraints.
-
-The parameter `q_LBBD` limits the number of violated cuts added per LBBD iteration.
-
-### Branch-and-Benders-Cut (BBC)
-
-BBC embeds the same logical separation mechanism directly into a single branch-and-bound search tree through lazy constraints.
-
-Whenever an integer candidate is found, the callback checks whether all red--blue pairs are separated. Violated separation constraints are then added lazily without restarting the search tree.
-
-The parameter `q_BBC` controls the maximum number of lazy cuts generated in one callback invocation.
-
-### GRASP
-
-A Greedy Randomized Adaptive Search Procedure (GRASP) is used both:
-
-- as a standalone heuristic, and
-- as a source of feasible warm starts and upper bounds for the exact approaches.
-
-The construction phase uses a randomized restricted candidate list, followed by a local-search phase based on vertex removal while preserving feasibility.
-
-### Variable Neighborhood Search (VNS)
-
-The computational study also includes a VNS implementation/baseline for comparison with GRASP and the exact methods.
-
-## Preprocessing / kernelization
-
-The exact approaches use common preprocessing rules before optimization.
-
-The main reductions include:
-
-1. **Essential vertices**  
-   If `|D(r,b)| = 1`, the unique vertex in `D(r,b)` must belong to every feasible solution.
-
-2. **Row dominance**  
-   If `D_i ⊂ D_j`, then the row corresponding to `D_j` is dominated and can be removed.
-
-3. **Column dominance**  
-   If the set of red--blue pairs covered by a vertex `u` is a strict subset of the set covered by another vertex `v`, then `u` can be removed.
-
-These reductions are applied iteratively while keeping the surviving separation sets synchronized with the surviving vertex set.
+A feasible separator is a set `S subset V` such that `S intersect D(r,b)` is non-empty for every pair `(r, b)`. MRBSSP seeks a feasible separator of minimum cardinality.
 
 ## Repository structure
 
 ```text
-RBSSP_public/
-├── instances/
-├── raw_results/
-└── src/
+.
+|-- README.md
+|-- agent.md
+|-- bash scripts/
+|   |-- run-*.sh
+|   |-- script*.sh
+|   |-- submit_*random.sh
+|-- instances/
+|   |-- random/
+|   |   |-- tuning/
+|   |   `-- test/
+|   `-- NLP/
+|       |-- tuning/
+|       `-- test/
+|-- raw_results/
+|   `-- complete_results_update.zip
+`-- src/
+    |-- bbc_solver.py
+    |-- grasp.py
+    |-- greedy.py
+    |-- ilp_solver.py
+    |-- lbbd_solver.py
+    |-- LS.py
+    `-- scripts/
+        |-- convert_to_set_cover_instances.py
+        `-- draw_graph.py
 ```
-
-### `instances/`
-
-Contains the benchmark instances used in the computational experiments.
-
-The manuscript considers two main benchmark families:
-
-- **Random graph instances**, used for systematic algorithmic evaluation and parameter tuning;
-- **NLP-derived instances**, constructed for the application to human--AI text separation.
-
-### `raw_results/`
-
-Contains raw outputs from the computational experiments reported in the manuscript.
-
-These results support verification and reproduction of the reported comparisons, including:
-
-- solution quality,
-- lower bounds,
-- optimality gaps,
-- optimality certificates,
-- LBBD master iterations,
-- BBC callback activity.
 
 ### `src/`
 
-Contains the source code implementing the optimization and heuristic approaches used in the study, together with the common graph-processing and preprocessing routines.
+- `greedy.py` - optimized and randomized greedy separator heuristics.
+- `grasp.py` - GRASP using randomized greedy construction and local search.
+- `LS.py` - pair-cover maps and removal-based local search.
+- `ilp_solver.py` - direct set-cover ILP using IBM ILOG CPLEX.
+- `lbbd_solver.py` - Logic-Based Benders Decomposition with iteratively generated cuts.
+- `bbc_solver.py` - Branch-and-Benders-Cut with CPLEX lazy constraints.
+- `scripts/convert_to_set_cover_instances.py` - converts an MRBSSP CSV instance to set-cover format.
+- `scripts/draw_graph.py` - draws an instance with red and blue vertices.
 
-## Human--AI text separation application
+The exact solvers use common preprocessing:
 
-The second benchmark family is derived from an NLP application in which human-written and AI-generated texts are represented through graph-based vocabulary information.
+1. Essential vertices, where a red-blue pair has only one possible separator.
+2. Strict row dominance.
+3. Strict column dominance.
+4. An optional GRASP warm start.
 
-In this setting, red and blue vertices correspond to the two text classes, while candidate separator vertices represent vocabulary-based features.
+The exact solvers support kernelization and checkpoint controls through command-line arguments. The NLP instance data also include node-to-word mappings in `.recnik.tsv` files.
 
-Solving MRBSSP therefore identifies a minimum set of features sufficient to distinguish every human--AI pair represented in the graph.
+### `instances/`
 
-This application provides an interpretable feature-selection perspective in addition to the purely combinatorial benchmark study.
+The benchmark data are divided into tuning and test sets:
 
-## Experimental focus
+- `instances/random/tuning/` contains development/tuning random instances.
+- `instances/random/test/` contains 250 generated test instances, grouped by vertex count and edge probability. This directory includes:
+  - the instance files,
+  - `manifest.csv`,
+  - `RUNS.txt`,
+  - `README.txt`,
+  - `SHA256SUMS.txt`,
+  and the random instance generator.
+- `instances/NLP/tuning/` contains development/tuning HC3 instances.
+- `instances/NLP/test/` contains 42 HC3 test instances, with node-to-word mappings and manifests.
 
-The computational experiments compare the methods using several complementary criteria, including:
+`instances/random/test/README.txt`, `instances/random/test/RUNS.txt`, `instances/NLP/test/README.txt`, and `instances/NLP/test/RUNS.txt` document generation, file format, run settings, and experimental output requirements.
 
-- feasible solution quality / upper bounds;
-- lower-bound strength;
-- optimality gap;
-- number of proven optimal instances;
-- running time;
-- LBBD master re-solves;
-- BBC callback/separation effort;
-- sensitivity to `q_LBBD` and `q_BBC`;
-- performance on both random and NLP-derived instances.
+### `raw_results/`
 
-The repository includes the raw computational material corresponding to these experiments.
+`raw_results/complete_results_update.zip` contains the archived raw computational results reported in the study.
 
-## Software requirements
+### `bash scripts/`
 
-The code is written in Python and the exact approaches rely on IBM ILOG CPLEX through DOcplex / the CPLEX Python API.
+The shell scripts collect cluster runs for GRASP, ILP, LBBD, BBC, VNS, set-cover conversion, and result submission. The scripts contain paths for the original cluster environment and job-scheduling system. They must be edited before use on a different machine.
 
-Typical dependencies include:
+Some VNS scripts reference `vns.py`, which is not currently present in `src/`. Likewise, the cluster scripts contain historical absolute paths and are templates rather than portable local entry points.
 
-- Python 3;
-- `networkx`;
-- `docplex`;
-- IBM ILOG CPLEX;
-- `pulp` for selected auxiliary functionality.
+## Instance format
 
-A working CPLEX installation and a valid CPLEX Python environment are required for the exact ILP, LBBD, and BBC implementations.
+Instances use a DIMACS-style CSV representation:
+
+```text
+n,<vertex-id>,<red|blue>
+e,<first-vertex>,<second-vertex>
+```
+
+Node colors may be `red`, `blue`, or `neutral` in NLP instances. Vertex and edge IDs are read literally, so result files should preserve the IDs supplied by the instance.
+
+## Requirements
+
+The Python implementations require:
+
+- Python 3
+- `networkx`
+- `pulp`
+- IBM ILOG CPLEX
+- CPLEX Python bindings
+- `docplex` for the ILP, LBBD, and BBC solvers
+
+The exact solvers additionally contain CPLEX path defaults. Set `CPLEX_PYTHON_PATH` where supported, or update the path logic in the solver before running.
+
+Install general Python dependencies, for example:
+
+```bash
+python3 -m pip install networkx pulp docplex
+```
+
+A working CPLEX installation is required for the exact solvers.
+
+## Running the implementations
+
+Run a heuristic from the repository root:
+
+```bash
+python3 src/greedy.py -i "instances/random/test/instances/random_20_0.1_0.txt" -o greedy.out
+```
+
+Run GRASP:
+
+```bash
+python3 src/grasp.py \
+  -i "instances/random/test/instances/random_20_0.1_0.txt" \
+  -o grasp.out \
+  -k 5 \
+  -maxiter 10 \
+  -t 3600
+```
+
+Run the direct ILP:
+
+```bash
+python3 src/ilp_solver.py \
+  -i "instances/random/test/instances/random_20_0.1_0.txt" \
+  -o ilp.out \
+  -t 3600 \
+  -warm 1 \
+  --kernelization 1
+```
+
+Run LBBD:
+
+```bash
+python3 src/lbbd_solver.py \
+  -i "instances/random/test/instances/random_20_0.1_0.txt" \
+  -o lbbd.out \
+  -t 3600 \
+  --max_cuts_per_iteration 100 \
+  --kernelization 1
+```
+
+Run BBC:
+
+```bash
+python3 src/bbc_solver.py \
+  -i "instances/random/test/instances/random_20_0.1_0.txt" \
+  -o bbc.out \
+  -t 3600 \
+  -kc 5
+```
+
+Convert an instance to set-cover format:
+
+```bash
+python3 src/scripts/convert_to_set_cover_instances.py \
+  -i "instances/random/test/instances/random_20_0.1_0.txt" \
+  -o random_20_0.1_0.setcover
+```
+
+Use `-h` with any implementation to display its available options.
 
 ## Reproducibility
 
-To reproduce the computational study:
+For reproducible experiments:
 
-1. Clone this repository.
-2. Install the required Python packages and configure IBM ILOG CPLEX.
-3. Select an instance from `instances/`.
-4. Run the desired implementation from `src/`.
-5. Compare the produced output with the corresponding files in `raw_results/`.
+1. Select an instance and record its SHA-256 manifest entry.
+2. Run the desired solver with an explicit time limit and fixed parameters.
+3. Save the final solution, objective value, lower bound, gap, status, and elapsed time.
+4. Compare the output against `raw_results/complete_results_update.zip`.
+5. For NLP instances, map returned node IDs back to words using the corresponding `.recnik.tsv` file.
 
-Because solver paths, cluster configurations, and time limits may depend on the local computing environment, users may need to adjust these settings before running the exact methods.
+The run instructions in `instances/*/test/RUNS.txt` provide the exact benchmark families and settings used for the test campaigns.
 
-## Manuscript
+## Authors
 
-This repository accompanies the manuscript:
-
-> **Optimization Techniques for Solving the Minimum Red--Blue Separating Set Problem with an Application to Human--AI Text Separation**
-
-Authors:
-
-- **Marko Đukanović**  
-  Corresponding author: `marko.dukanovic@ung.si`
-- **Staša Vujičić Stanković**  
-  `stasa.vujicic.stankovic@matf.bg.ac.rs`
-- **Žiga Zebec**  
-  `ziga.zebec@izum.si`
-- **Christian Blum**  
-  `christian.blum@iiia.csic.es`
-
-If you use the code, instances, or experimental results from this repository, please cite the accompanying manuscript.
+- Marko Đukanović
+- Staša Vujičić Stanković
+- Žiga Zebec
+- Christian Blum
 
 ## Citation
 
-A final BibTeX entry can be added once the manuscript has complete publication metadata.
+Please cite the accompanying manuscript:
 
 ```bibtex
 @article{DjukanovicEtAl_RBSSP,
@@ -231,14 +220,3 @@ A final BibTeX entry can be added once the manuscript has complete publication m
   year   = {2026}
 }
 ```
-
-## Contact
-
-For questions concerning the repository or the computational experiments, please contact:
-
-**Marko Đukanović**  
-`marko.dukanovic@ung.si`
-
-## License
-
-Please add the intended software/data license to the repository and update this section accordingly.
