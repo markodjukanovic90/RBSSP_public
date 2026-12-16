@@ -22,7 +22,10 @@ import sys
 
 sys.path.insert(
     0,
-    "/ceph/hpc/home/djukanovicm/VGLCS/cplex/python/3.10/x86-64_linux"
+    "/home1/djukanovic/cplex_2026/cplex/bin/x86-64_linux/cplex"
+    #"/home1/share/ILOG/CPLEX_Studio201/cplex/bin/x86-64_linux/cplex"
+    #"/home1/share/ILOG/CPLEX_Studio201/cplex/bin/x86-64_linux/cplex"
+    #"/ceph/hpc/home/djukanovicm/VGLCS/cplex/python/3.10/x86-64_linux"
 )
 
 import cplex
@@ -442,7 +445,8 @@ def generate_docplex_model(
                 0
             )
 
-    mdl.add_mip_start(mip_start)
+    if warm_start_sol is not None:
+        mdl.add_mip_start(mip_start)
 
     return mdl, x, remaining_nodes
     
@@ -459,6 +463,28 @@ def _safe_float(value, default=None):
         return value
     except (TypeError, ValueError, OverflowError):
         return default
+
+
+# Integer-objective lower bounds require a tolerance: CPLEX may return
+# 4.000000000000001 for a mathematically integral best bound of 4.
+INTEGER_BOUND_TOL = 1e-7
+
+
+def _integer_lower_bound(value):
+    value = _safe_float(value)
+    if value is None:
+        return None
+    return math.ceil(value - INTEGER_BOUND_TOL)
+
+
+def _integer_upper_bound(value):
+    value = _safe_float(value)
+    if value is None:
+        return None
+    nearest = round(value)
+    if abs(value - nearest) > INTEGER_BOUND_TOL:
+        raise ValueError(f"Nonintegral incumbent objective: {value}")
+    return int(nearest)
 
 
 def _relative_gap(ub, lb):
@@ -486,12 +512,19 @@ def write_checkpoint(output_file, state, checkpoint=True, reason="periodic", oth
     tmp_file = f"{output_file}.tmp.{os.getpid()}"
     ub = state.get("UB")
     lb = state.get("LB")
-    gap = _relative_gap(ub, lb)
+    lb_integer = _integer_lower_bound(lb)
+    ub_integer = _integer_upper_bound(ub)
+    if lb_integer is not None and ub_integer is not None and lb_integer > ub_integer:
+        raise ValueError(
+            f"Invalid ILP bounds: raw LB={lb}, raw UB={ub}, "
+            f"integer LB={lb_integer}, integer UB={ub_integer}"
+        )
+    gap = _relative_gap(ub_integer, lb_integer)
 
     with open(tmp_file, "w") as f:
         f.write(f"Solution: {state.get('Solution', [])}\n")
-        f.write(f"LB: {ceil(lb) if lb is not None else -1}\n")
-        f.write(f"UB: {ub if ub is not None else -1}\n")
+        f.write(f"LB: {lb_integer if lb_integer is not None else -1}\n")
+        f.write(f"UB: {ub_integer if ub_integer is not None else -1}\n")
         f.write(f"Gap: {gap if gap is not None else -1}\n")
         f.write(f"Status: {state.get('Status', 'RUNNING')}\n")
         f.write(f"Feasible: {state.get('Feasible', False)}\n")
@@ -506,6 +539,7 @@ def write_checkpoint(output_file, state, checkpoint=True, reason="periodic", oth
         f.write(f"NodesLeft: {state.get('NodesLeft', -1)}\n")
         f.write(f"Checkpoint: {checkpoint}\n")
         f.write(f"CheckpointReason: {reason}\n")
+        f.write(f"KernelizationEnabled: {state.get('KernelizationEnabled', True)}\n")
 
         # preprocessing stats (GRASP, kernelization, model generation): TODO 
         if other_stats:
@@ -629,6 +663,10 @@ def main():
         default=1000,
         help="Also checkpoint after approximately N additional B&B nodes (0 disables).",
     )
+    parser.add_argument(
+        "--kernelization", type=int, choices=(0, 1), default=1,
+        help="Enable (1, default) or disable (0) essential-node detection and row/column dominance."
+    )
     args = parser.parse_args()
 
     input_file = args.i
@@ -648,6 +686,7 @@ def main():
         "Initial": -1,
         "NodesProcessed": -1,
         "NodesLeft": -1,
+        "KernelizationEnabled": bool(args.kernelization),
     }
 
     def global_time_remaining():
@@ -742,11 +781,14 @@ def main():
     #kernelization and essential node detection
     time_kernel_start = time()      
     pair_sets = compute_separation_sets(G, R, B)
-    essential = find_essential_nodes(pair_sets)
-    print(f"###############Essential nodes: {len(essential)}", flush=True)
-
     all_nodes = set(G.nodes())
-    pair_sets, all_nodes = kernelize(pair_sets, essential, all_nodes)
+    if args.kernelization:
+        essential = find_essential_nodes(pair_sets)
+        print(f"###############Essential nodes: {len(essential)}", flush=True)
+        pair_sets, all_nodes = kernelize(pair_sets, essential, all_nodes)
+    else:
+        essential = set()
+        print("Kernelization disabled: using all nodes and all pair constraints.", flush=True)
     kernel_time = time() - time_kernel_start
 
     print("Remaining nodes after kernelization:", len(all_nodes), flush=True)
@@ -835,7 +877,7 @@ def main():
     final_lb = _safe_float(getattr(details, "best_bound", None))
 
     if final_lb is not None:
-        final_lb = ceil(final_lb)
+        # Keep the raw CPLEX bound here. Round only when serializing output.
         old_lb = _safe_float(state.get("LB"))
         if old_lb is None or final_lb > old_lb:
             state["LB"] = final_lb
@@ -853,8 +895,11 @@ def main():
             ub = float(heuristic_value)
             ilp_solution = list(heuristic_solution)
 
-        state["UB"] = ub
-        state["Solution"] = sorted(ilp_solution)
+        # Only use a reconstructed separator after verifying feasibility.
+        if not checkFeasibility(ilp_solution, G, R, B):
+            raise ValueError("CPLEX/fallback separator is infeasible on the original graph")
+        state["UB"] = float(len(set(ilp_solution)))
+        state["Solution"] = sorted(set(ilp_solution))
         #GRASP solution for warm-start stats:
         state["InitialSolutionValue"] = heuristic_value if heuristic_value is not None else -1
         state["InitialSolutionNodes"] = sorted(heuristic_solution) if heuristic_solution is not None else []    

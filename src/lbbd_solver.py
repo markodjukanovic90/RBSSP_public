@@ -23,11 +23,13 @@ from grasp import grasp_mrbssp
 # Detect platform and set CPLEX path
 import sys
 #sys.path.append("/home/marko/Desktop/cplex/cplex/python/3.10/x86-64_linux")
-#
+
 
 sys.path.insert(
 0,
-"/ceph/hpc/home/djukanovicm/VGLCS/cplex/python/3.10/x86-64_linux"
+#"/ceph/hpc/home/djukanovicm/VGLCS/cplex/python/3.10/x86-64_linux"
+#"/home1/share/ILOG/CPLEX_Studio201/cplex/bin/x86-64_linux/cplex"
+"/home1/djukanovic/cplex_2026/cplex/bin/x86-64_linux/cplex"
 )
 
 
@@ -181,8 +183,9 @@ def _write_lbbd_checkpoint(path, stats, reason="periodic", checkpoint=True, othe
         f"elapsed: {float(stats.get('elapsed', 0.0)):.6f}\n",
         f"checkpoint: {checkpoint}\n",
         f"checkpoint_reason: {reason}\n",
-        f"kernel time: {other_stats['kernelization_time']:.6f}\n" if other_stats and 'kernelization_time' in other_stats else "",
-        f"grasp time: {other_stats['grasp_time']:.6f}\n" if other_stats and 'grasp_time' in other_stats else ""
+        f"kernel time: {float(other_stats['kernelization_time']):.6f}\n" if other_stats and other_stats.get('kernelization_time') is not None else "",
+        f"kernelization_enabled: {other_stats['kernelization_enabled']}\n" if other_stats and 'kernelization_enabled' in other_stats else "",
+        f"grasp time: {float(other_stats['grasp_time']):.6f}\n" if other_stats and other_stats.get('grasp_time') is not None else ""
     ]
 
      
@@ -286,6 +289,7 @@ def solve_lbbd(
     of the original covering constraints.
     """
     start_time = time()
+    solve_other_stats = other_stats
     essential = set(essential or [])
     initial_solution = sorted(set(warm_start or []))
     initial_value = len(initial_solution) if warm_start is not None else None
@@ -329,6 +333,10 @@ def solve_lbbd(
 
     def maybe_checkpoint(reason="periodic", force=False, status="running", other_stats=None):
         nonlocal last_checkpoint_time, last_checkpoint_iteration
+        # Carry preprocessing diagnostics to every checkpoint, including the
+        # initial, iteration, time-limit, optimal and SIGTERM checkpoints.
+        if other_stats is None:
+            other_stats = solve_other_stats
         if not checkpoint_path:
             return
         now = time()
@@ -725,6 +733,10 @@ def main():
         help="Also checkpoint when this many seconds have elapsed since the previous checkpoint (checked between LBBD master solves).",
     )
     
+    parser.add_argument(
+        "--kernelization", type=int, choices=(0, 1), default=1,
+        help="Enable (1, default) or disable (0) essential-node detection and row/column dominance."
+    )
     args = parser.parse_args()
 
     input_file = args.i
@@ -757,10 +769,14 @@ def main():
     # run preprocessing steps: compute separation sets, find essential nodes, and kernelize the instance     
     time_of_kernelization_start = time()   
     pair_sets = compute_separation_sets(G, R, B)
-    essential = find_essential_nodes(pair_sets)
-    print(f"Essential nodes: {len(essential)}")
-    all_nodes = set(G.nodes())  
-    pair_sets, all_nodes = kernelize(pair_sets, essential, all_nodes)
+    all_nodes = set(G.nodes())
+    if args.kernelization:
+        essential = find_essential_nodes(pair_sets)
+        print(f"Essential nodes: {len(essential)}")
+        pair_sets, all_nodes = kernelize(pair_sets, essential, all_nodes)
+    else:
+        essential = set()
+        print("Kernelization disabled: using all nodes and all pair constraints.")
     kernelization_time_overall = time() - time_of_kernelization_start
 
     # If preprocessing alone exhausted the global budget, stop here.
@@ -785,6 +801,7 @@ def main():
             out_file.write("checkpoint: False\n")
             out_file.write("checkpoint_reason: global-time-limit-after-preprocessing\n")
             out_file.write(f"kernelization_time: {kernelization_time_overall}\n")
+            out_file.write(f"kernelization_enabled: {bool(args.kernelization)}\n")
             out_file.write("grasp_time: None\n")
         return
 
@@ -851,6 +868,7 @@ def main():
             out_file.write("checkpoint: False\n")
             out_file.write("checkpoint_reason: global-time-limit-before-LBBD\n")
             out_file.write(f"kernelization_time: {kernelization_time_overall}\n")
+            out_file.write(f"kernelization_enabled: {bool(args.kernelization)}\n")
             out_file.write(f"grasp_time: {grasp_time_overall}\n")
         return
 
@@ -874,6 +892,7 @@ def main():
         checkpoint_seconds=args.checkpoint_seconds,
         other_stats={
             "kernelization_time": kernelization_time_overall,
+            "kernelization_enabled": bool(args.kernelization),
             "grasp_time": grasp_time_overall,
         }   
     )
@@ -916,6 +935,7 @@ def main():
         out_file.write("checkpoint_reason: final\n")
         out_file.write(f"kernelization_time: {stats['kernelization_time']}\n")
         out_file.write(f"grasp_time: {stats['grasp_time']}\n")
+        out_file.write(f"kernelization_enabled: {bool(args.kernelization)}\n")
 
     
 
